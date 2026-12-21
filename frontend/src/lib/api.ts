@@ -24,7 +24,7 @@ export async function friendlyError(res: Response): Promise<string> {
     const data = await res.json();
     if (data?.detail) return String(data.detail);
   } catch { /* ignore */ }
-  return `Kuch gadbad hui (error ${res.status}). Dobara try karo.`;
+  return `Something went wrong (error ${res.status}). Please try again.`;
 }
 
 export const API_URL =
