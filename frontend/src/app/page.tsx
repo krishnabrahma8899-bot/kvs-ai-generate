@@ -62,6 +62,7 @@ export default function Home() {
   const [plusOpen, setPlusOpen] = useState(false);
   const [billing, setBilling] = useState<any>(null);
   const [payMsg, setPayMsg] = useState('');
+  useEffect(() => { if (getToken()) fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setBilling).catch(()=>{}); }, [view]);
   useEffect(() => { if (view==='billing') fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setBilling).catch(()=>{}); }, [view]);
   async function buyPlan(planKey: string) {
     setPayMsg('');
@@ -554,7 +555,8 @@ export default function Home() {
             <button key={v} onClick={() => go(v)} className={`block w-full rounded-xl px-4 py-3 text-left text-sm font-medium transition ${view===v ? 'bg-amber-500 text-black' : dark?'hover:bg-neutral-800':'hover:bg-neutral-100'}`}>{label}</button>
           ))}
         </nav>
-        <button onClick={toggleTheme} className={`mt-auto rounded-xl border px-4 py-3 text-sm ${dark?'border-neutral-700':'border-neutral-300'}`}>{dark ? '☀ Light mode' : '☾ Dark mode'}</button>
+        <div className={`mt-auto rounded-2xl border p-4 text-sm ${cardCls}`}><span className={mutedCls}>Credits</span><span className="block text-2xl font-bold">{billing?.credits ?? '—'}</span><button onClick={()=>go('billing')} className="mt-1 text-amber-500">Buy more credits</button></div>
+        <button onClick={toggleTheme} className={`mt-3 rounded-xl border px-4 py-3 text-sm ${dark?'border-neutral-700':'border-neutral-300'}`}>{dark ? '☀ Light mode' : '☾ Dark mode'}</button>
       </aside>
       <header className={`sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur lg:ml-60 ${dark?'border-neutral-800 bg-[#0b0b10]/85':'border-neutral-200 bg-[#faf9f6]/85'}`}>
         <div className="font-serif text-xl font-bold lg:hidden">KVS AI <span className="text-amber-500">Geol</span></div>
@@ -649,6 +651,16 @@ export default function Home() {
           <p className={`mt-2 ${mutedCls}`}>{billing?.expires ? `Expires ${new Date(billing.expires).toLocaleDateString()}` : 'Upgrade to unlock long videos, 1080p and Research.'} · Credits: {billing?.credits ?? 0}</p>
           {payMsg && <p className="mt-2 text-emerald-400">{payMsg}</p>}
           <button onClick={()=>go('pricing')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">{billing?.active ? 'Renew / Upgrade' : 'View plans'}</button>
+        </div>
+        <div className={`rounded-3xl border p-6 ${cardCls}`}>
+          <h2 className="font-serif text-2xl font-semibold">Buy more credits</h2>
+          <p className={`mt-1 ${mutedCls}`}>Each clip uses 10 credits. Test mode — no real money.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {[['pack_100','100 credits · ₹99'],['pack_500','500 credits · ₹399']].map(([k,l]) => (
+              <button key={k} onClick={async () => { await fetch(`${API_URL}/api/billing/credits/buy`, {method:'POST', headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`}, body: JSON.stringify({pack:k})}); const r = await fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}); setBilling(await r.json()); }}
+                className="rounded-full bg-amber-500 px-5 py-3 font-semibold text-black">{l}</button>
+            ))}
+          </div>
         </div>
         <h2 className="font-serif text-2xl font-semibold">Payment history</h2>
         {(billing?.history ?? []).length===0 ? <p className={mutedCls}>No payments yet.</p> : billing.history.map((o:any) => (

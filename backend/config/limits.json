@@ -1,0 +1,10 @@
+{
+  "credits_per_clip": 10,
+  "monthly_credits": { "free": 20, "monthly": 300, "halfyearly": 300, "yearly": 300 },
+  "credit_packs": [
+    { "key": "pack_100", "credits": 100, "price_inr": 99 },
+    { "key": "pack_500", "credits": 500, "price_inr": 399 }
+  ],
+  "free_video_max_seconds": 20,
+  "research_free_per_day": 3
+}

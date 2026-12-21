@@ -43,7 +43,7 @@ def signup(name: str, email: str, password: str) -> tuple[dict, str]:
                 "email": email, "salt": salt, "password_hash": _hash(password, salt),
                 "verified": False, "verify_token": secrets.token_urlsafe(24),
                 "reset_token": None, "sessions": [], "plan": "free",
-                "plan_expires": None, "credits": 0, "banned": False,
+                "plan_expires": None, "credits": 20, "banned": False,
                 "created_at": datetime.now(timezone.utc).isoformat()}
         users[user["id"]] = user; _save(users)
         return _public(user), user["verify_token"]

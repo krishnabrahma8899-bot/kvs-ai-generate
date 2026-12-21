@@ -3,7 +3,7 @@ import base64, json, urllib.request
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from app.core.config import get_settings
-from app.services import payments, users as user_service
+from app.services import payments, credits, users as user_service
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 
@@ -88,3 +88,33 @@ def my_billing(request: Request):
     return {"plan": user.get("plan", "free"), "active": payments.plan_active(user),
             "days_left": payments.days_left(user), "expires": user.get("plan_expires"),
             "credits": user.get("credits", 0), "history": payments.history(user["id"])}
+
+
+@router.get("/credits")
+def credit_info(request: Request):
+    user = _user(request)
+    cfg = credits.limits()
+    return {"balance": credits.balance(user), "credits_per_clip": cfg.get("credits_per_clip", 10),
+            "monthly_credits": cfg.get("monthly_credits", {}), "packs": cfg.get("credit_packs", [])}
+
+@router.get("/credits/estimate")
+def credit_estimate(clips: int, request: Request):
+    user = _user(request)
+    cost = credits.cost_for_clips(max(1, clips))
+    return {"clips": clips, "credits_needed": cost, "balance": credits.balance(user),
+            "enough": credits.balance(user) >= cost,
+            "message": f"This video will use {cost} credits."}
+
+class PackRequest(BaseModel):
+    pack: str
+
+@router.post("/credits/buy")
+def buy_credits(req: PackRequest, request: Request):
+    user = _user(request)
+    pack = next((p for p in credits.limits().get("credit_packs", []) if p["key"] == req.pack), None)
+    if not pack:
+        raise HTTPException(400, "Unknown credit pack.")
+    # TEST mode: Razorpay keys lagne par yahi order checkout se jayega
+    new_balance = credits.grant(user["id"], int(pack["credits"]))
+    return {"message": f"Test purchase successful. {pack['credits']} credits added.",
+            "balance": new_balance, "price_inr": pack["price_inr"], "test_mode": True}

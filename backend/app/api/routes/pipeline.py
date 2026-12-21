@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from app.providers.video import get_video_provider
 from app.schemas.pipeline import PipelineRequest
-from app.services import pipeline, spend, payments, users as user_service
+from app.services import pipeline, spend, payments, credits, users as user_service
 
 router = APIRouter(prefix="/api/pipeline", tags=["pipeline"])
 
@@ -13,6 +13,13 @@ def start(req: PipelineRequest, request: Request):
     user = user_service.user_for_token(token)
     if user and req.duration_seconds > 20 and not payments.plan_active(user):
         raise HTTPException(402, "Long videos are a Premium feature. Please upgrade your plan.")
+    scene_count_pre = max(1, round(req.duration_seconds / req.scene_duration_seconds))
+    credit_cost = credits.cost_for_clips(scene_count_pre)
+    if user and credits.balance(user) < credit_cost:
+        raise HTTPException(402, f"Not enough credits. This video needs {credit_cost} credits, "
+                                 f"you have {credits.balance(user)}. Buy more credits or upgrade.")
+    if user:
+        credits.deduct(user["id"], credit_cost)
     scene_count = max(1, round(req.duration_seconds / req.scene_duration_seconds))
     provider, _ = get_video_provider(req.provider)
     projected = provider.estimate_usd(req.scene_duration_seconds, scene_count)
