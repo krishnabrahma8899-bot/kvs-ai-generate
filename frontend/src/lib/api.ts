@@ -10,7 +10,9 @@ async function authFetch(url: string, init: RequestInit = {}): Promise<Response>
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch(url, { ...init, headers });
-  if (res.status === 401 && typeof window !== 'undefined') {
+  if (res.status === 401 && token && typeof window !== 'undefined') {
+    // Sirf purana/galata token ho tabhi login par bhejo.
+    // Bina token ke reload karne se page baar-baar jhapakta hai.
     localStorage.removeItem('studio_token');
     window.location.reload();
   }

@@ -84,7 +84,7 @@ export default function Home() {
     // Back dabakar purani login screen par aao to bhi dobara password na maange
     window.addEventListener('pageshow', checkLogin);
     fetchHealth().then(setHealth).catch(() => {});
-    fetchSpend().then(setSpend).catch(() => {});
+    if (getToken()) fetchSpend().then(setSpend).catch(() => {});
     return () => window.removeEventListener('pageshow', checkLogin);
   }, []);
 
