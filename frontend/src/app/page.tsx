@@ -57,14 +57,18 @@ export default function Home() {
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
   const [projectStatus, setProjectStatus] = useState('');
   const [needsLogin, setNeedsLogin] = useState<boolean | null>(null);
-  const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'>('dashboard');
+  const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'|'privacy'|'terms'|'refunds'>('dashboard');
   const [theme, setTheme] = useState<'dark'|'light'>('dark');
   const [plusOpen, setPlusOpen] = useState(false);
   const [billing, setBilling] = useState<any>(null);
   const [payMsg, setPayMsg] = useState('');
   const [rq, setRq] = useState(''); const [rDeep, setRDeep] = useState(false);
   const [rAnswer, setRAnswer] = useState(''); const [rSources, setRSources] = useState<any[]>([]);
-  const [rBusy, setRBusy] = useState(false); const [rHistory, setRHistory] = useState<any[]>([]);
+  const [rBusy, setRBusy] = useState(false);
+  const [cookieOk, setCookieOk] = useState(true);
+  const [saveHistory, setSaveHistory] = useState(true);
+  useEffect(() => { setCookieOk(localStorage.getItem('geol_cookie')==='1');
+    setSaveHistory(localStorage.getItem('geol_save_history')!=='0'); }, []); const [rHistory, setRHistory] = useState<any[]>([]);
   useEffect(() => { if (view==='research') fetch(`${API_URL}/api/research/history`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(d=>setRHistory(d.history??[])).catch(()=>{}); }, [view]);
   async function runResearch() {
     if (!rq.trim()) return;
@@ -72,7 +76,7 @@ export default function Home() {
     try {
       const res = await fetch(`${API_URL}/api/research/stream`, { method:'POST',
         headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
-        body: JSON.stringify({ query: rq, deep: rDeep }) });
+        body: JSON.stringify({ query: rq, deep: rDeep, save_history: saveHistory }) });
       if (!res.ok) { const d = await res.json(); throw new Error(d.detail || 'Research failed.'); }
       const reader = res.body!.getReader(); const dec = new TextDecoder(); let buf = '';
       for (;;) { const { done, value } = await reader.read(); if (done) break;
@@ -530,7 +534,7 @@ export default function Home() {
     );
   }
 
-  if (needsLogin && view !== 'home' && view !== 'pricing') {
+  if (needsLogin && !['home','pricing','privacy','terms','refunds'].includes(view)) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-5">
         <h1 className="font-serif text-4xl font-bold">KVS AI <span className="text-amber-500">Geol</span></h1>
@@ -608,6 +612,10 @@ export default function Home() {
           ))}
         </div>
       </nav>
+      {!cookieOk && <div className={`fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-3xl border p-4 shadow-2xl lg:bottom-6 ${cardCls}`}>
+        <p className="text-sm">We use only essential cookies to keep you signed in. No advertising trackers. <button onClick={()=>go('privacy')} className="text-amber-500 underline">Privacy Policy</button></p>
+        <button onClick={()=>{ localStorage.setItem('geol_cookie','1'); setCookieOk(true); }} className="mt-3 rounded-full bg-amber-500 px-5 py-2 font-semibold text-black">Got it</button>
+      </div>}
       <div className="h-24 lg:hidden" />
     </div>
   );
@@ -638,7 +646,7 @@ export default function Home() {
           <div key={q} className={`rounded-3xl border p-5 ${cardCls}`}><p className="font-semibold">{q}</p><p className={`mt-1 ${mutedCls}`}>{a}</p></div>
         ))}
       </div>
-      <footer className={`mt-20 border-t pt-8 text-sm ${dark?'border-neutral-800':''} ${mutedCls}`}>© KVS AI Geol · Generate Epic Original Legends · Privacy · Terms · Refunds</footer>
+      <footer className={`mt-20 border-t pt-8 text-sm ${dark?'border-neutral-800':''} ${mutedCls}`}>© KVS AI Geol · Generate Epic Original Legends · <button onClick={()=>go('privacy')} className="underline">Privacy Policy</button> · <button onClick={()=>go('terms')} className="underline">Terms of Service</button> · <button onClick={()=>go('refunds')} className="underline">Refund Policy</button></footer>
     </main>
   );
 
@@ -661,6 +669,39 @@ export default function Home() {
       <p className={`mt-8 text-center ${mutedCls}`}>Free trial: 1 short 20-second video with watermark — no card required.</p>
     </main>
   );
+
+
+  const legalPages: Record<string, [string, string[]]> = {
+    privacy: ['Privacy Policy', [
+      'KVS AI Geol ("we", "our") respects your privacy. This policy explains what we collect, why, and the choices you have.',
+      'What we collect: your name and email when you create an account; the stories, images and videos you create; payment records (amount, plan, invoice number) processed by Razorpay; and basic usage data such as credits used.',
+      'What we never collect: your card, UPI or bank details (Razorpay handles payments directly), and we never sell your personal data to anyone.',
+      'Your content is private by default. Uploaded images and generated videos are visible only to you, and download links require your sign-in and expire.',
+      'Research history is saved only to show it back to you. You can turn off saving, or delete your history at any time in Settings.',
+      'You may download all your data, delete a single project, delete all your data, or delete your account permanently from Settings > Privacy.',
+      'We use only essential cookies/local storage to keep you signed in and remember your theme. No advertising trackers.',
+      'Questions about privacy: contact us through the app. We respond within 7 working days.']],
+    terms: ['Terms of Service', [
+      'By using KVS AI Geol you agree to these terms. You must be 18 or older, or use the service with a parent or guardian.',
+      'You own the videos you create. You are responsible for the stories and images you upload and must not create unlawful, hateful or infringing content.',
+      'Plans are prepaid and do not auto-renew. Credits are used per generated clip as shown before generation.',
+      'AI-generated output may occasionally contain errors or unexpected results. Please review your video before publishing.',
+      'We may suspend accounts that abuse the service, attempt to bypass limits, or violate these terms.',
+      'The service is provided "as is". Our liability is limited to the amount you paid in the last 3 months.']],
+    refunds: ['Refund Policy', [
+      'Plans are prepaid. If a payment succeeds but your plan does not activate, contact us within 7 days for a full refund or activation.',
+      'Unused plans may be refunded within 7 days of purchase if no credits have been used.',
+      'Credits already used for generation are non-refundable, because generation costs are incurred immediately.',
+      'Approved refunds are returned to the original payment method within 5-7 working days via Razorpay.']],
+  };
+  if (view === 'privacy' || view === 'terms' || view === 'refunds') {
+    const [title, paras] = legalPages[view];
+    return shell(<main className="mx-auto max-w-3xl px-5 py-12">
+      <h1 className="font-serif text-4xl font-bold">{title}</h1>
+      <p className={`mt-2 text-sm ${mutedCls}`}>KVS AI Geol · Last updated December 2026</p>
+      <div className="mt-8 space-y-5 leading-relaxed">{paras.map((para, i) => <p key={i}>{para}</p>)}</div>
+    </main>);
+  }
 
   if (view !== 'dashboard') return shell(
     <main className="mx-auto max-w-3xl px-5 py-12">
@@ -710,7 +751,24 @@ export default function Home() {
             <span className={o.status==='paid'?'text-emerald-400':mutedCls}>{o.status}</span>
           </div>))}
       </div>}
-      {view === 'settings' && <div className="mt-8 space-y-3">{[['Appearance', dark?'Dark mode':'Light mode'],['Language','English'],['Default style','Cinematic dark fantasy'],['Notifications','Email when a video is ready']].map(([t,d]) => <div key={t} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{t}</span><span className={mutedCls}>{d}</span></div>)}<button onClick={toggleTheme} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Switch to {dark?'light':'dark'} mode</button></div>}
+      {view === 'settings' && <div className="mt-8 space-y-3">{[['Appearance', dark?'Dark mode':'Light mode'],['Language','English'],['Default style','Cinematic dark fantasy'],['Notifications','Email when a video is ready']].map(([t,d]) => <div key={t} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{t}</span><span className={mutedCls}>{d}</span></div>)}<button onClick={toggleTheme} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Switch to {dark?'light':'dark'} mode</button>
+        <h2 className="pt-4 font-serif text-2xl font-semibold">Privacy</h2>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Save research history</span>
+          <input type="checkbox" checked={saveHistory} onChange={(e)=>{ setSaveHistory(e.target.checked); localStorage.setItem('geol_save_history', e.target.checked?'1':'0'); }} /></label>
+        <div className="flex flex-wrap gap-3">
+          <button onClick={()=>go('privacy')} className={`rounded-full border px-5 py-3 ${dark?'border-neutral-700':'border-neutral-300'}`}>Privacy Policy</button>
+          <button onClick={()=>go('terms')} className={`rounded-full border px-5 py-3 ${dark?'border-neutral-700':'border-neutral-300'}`}>Terms</button>
+          <button onClick={()=>go('refunds')} className={`rounded-full border px-5 py-3 ${dark?'border-neutral-700':'border-neutral-300'}`}>Refunds</button>
+        </div>
+        <button onClick={async()=>{ const r=await fetch(`${API_URL}/api/privacy/export`,{headers:{Authorization:`Bearer ${getToken()}`}}); const d=await r.json();
+            const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})); a.download='kvs-ai-geol-my-data.json'; a.click(); }}
+          className={`w-full rounded-full border py-3 font-medium ${dark?'border-neutral-700':'border-neutral-300'}`}>Download my data</button>
+        <button onClick={async()=>{ if(confirm('Delete all your projects and research history?')){ await fetch(`${API_URL}/api/privacy/data`,{method:'DELETE',headers:{Authorization:`Bearer ${getToken()}`}}); alert('Your data has been deleted.'); } }}
+          className="w-full rounded-full border border-red-500 py-3 font-medium text-red-400">Delete all my data</button>
+        <button onClick={async()=>{ const c=prompt('Type DELETE to permanently delete your account'); if(c){ const r=await fetch(`${API_URL}/api/privacy/delete-account`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${getToken()}`},body:JSON.stringify({confirm:c})});
+            if(r.ok){ localStorage.removeItem('studio_token'); location.reload(); } else alert('Account was not deleted.'); } }}
+          className="w-full rounded-full bg-red-600 py-3 font-semibold text-white">Delete my account</button>
+      </div>}
     </main>
   );
 
