@@ -57,6 +57,12 @@ export default function Home() {
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
   const [projectStatus, setProjectStatus] = useState('');
   const [needsLogin, setNeedsLogin] = useState<boolean | null>(null);
+  const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'>('dashboard');
+  const [theme, setTheme] = useState<'dark'|'light'>('dark');
+  const [plusOpen, setPlusOpen] = useState(false);
+  useEffect(() => { const s = localStorage.getItem('geol_theme'); if (s==='light'||s==='dark') setTheme(s); }, []);
+  const toggleTheme = () => { const n = theme==='dark'?'light':'dark'; setTheme(n); localStorage.setItem('geol_theme', n); };
+  const go = (v: typeof view) => { setView(v); setPlusOpen(false); window.scrollTo({top:0}); };
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [spend, setSpend] = useState<{ today_usd: number; cap_usd: number } | null>(null);
@@ -444,34 +450,148 @@ export default function Home() {
         <h1 className="bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-200 bg-clip-text text-4xl font-extrabold text-transparent">
           AI Video Studio
         </h1>
-        <p className="mt-3 text-neutral-400">App khul rahi hai, ek minute ruko...</p>
+        <p className="mt-3 text-neutral-400">Loading KVS AI Geol...</p>
       </main>
     );
   }
 
-  if (needsLogin) {
+  if (needsLogin && view !== 'home' && view !== 'pricing') {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
         <h1 className="bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-200 bg-clip-text text-4xl font-extrabold text-transparent">
-          AI Video Studio
+          KVS AI Geol
         </h1>
-        <p className="mt-2 text-center text-neutral-400">Ye app sirf malik ke liye hai. Password daalo.</p>
+        <p className="mt-2 text-center text-neutral-400">Welcome back. Sign in to continue creating.</p>
         <input type="password" className={`${inputCls} mt-6 py-3 text-lg`} placeholder="Password"
           value={password} onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') onLogin(); }} />
         {loginError && <p className="mt-2 text-red-400">{loginError}</p>}
         <button onClick={onLogin}
           className="mt-4 w-full rounded-lg bg-amber-500 px-6 py-4 text-lg font-semibold text-black">
-          Login karo
+          Sign in
         </button>
       </main>
     );
   }
 
-  return (
+  const dark = theme === 'dark';
+  const shellCls = dark ? 'bg-[#0b0b10] text-neutral-100' : 'bg-[#faf9f6] text-neutral-900';
+  const cardCls = dark ? 'border-neutral-800 bg-neutral-900/70' : 'border-neutral-200 bg-white shadow-sm';
+  const mutedCls = dark ? 'text-neutral-400' : 'text-neutral-500';
+  const navItems: [typeof view, string][] = [['home','Home'],['dashboard','Create'],['projects','Projects'],['research','Research'],['pricing','Pricing'],['billing','Billing'],['settings','Settings']];
+  const plans = [
+    { name: 'Monthly', price: '₹199', per: '1 month', note: 'Perfect to start', save: '' },
+    { name: 'Half-Yearly', price: '₹599', per: '6 months', note: 'About ₹100/month', save: 'Save 50%' },
+    { name: 'Yearly', price: '₹999', per: '12 months', note: 'About ₹83/month', save: 'Best value · Save 58%' },
+  ];
+  const shell = (content: React.ReactNode) => (
+    <div className={`min-h-screen ${shellCls} transition-colors duration-300`} style={{fontFamily:'Inter, system-ui, sans-serif'}}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r p-5 lg:flex ${dark?'border-neutral-800 bg-neutral-950':'border-neutral-200 bg-white'}`}>
+        <div className="font-serif text-2xl font-bold tracking-tight">KVS AI <span className="text-amber-500">Geol</span></div>
+        <p className={`mt-1 text-xs ${mutedCls}`}>Generate Epic Original Legends</p>
+        <nav className="mt-8 space-y-1">
+          {navItems.map(([v,label]) => (
+            <button key={v} onClick={() => go(v)} className={`block w-full rounded-xl px-4 py-3 text-left text-sm font-medium transition ${view===v ? 'bg-amber-500 text-black' : dark?'hover:bg-neutral-800':'hover:bg-neutral-100'}`}>{label}</button>
+          ))}
+        </nav>
+        <button onClick={toggleTheme} className={`mt-auto rounded-xl border px-4 py-3 text-sm ${dark?'border-neutral-700':'border-neutral-300'}`}>{dark ? '☀ Light mode' : '☾ Dark mode'}</button>
+      </aside>
+      <header className={`sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur lg:ml-60 ${dark?'border-neutral-800 bg-[#0b0b10]/85':'border-neutral-200 bg-[#faf9f6]/85'}`}>
+        <div className="font-serif text-xl font-bold lg:hidden">KVS AI <span className="text-amber-500">Geol</span></div>
+        <div className="hidden lg:block text-sm font-medium capitalize">{view}</div>
+        <button onClick={toggleTheme} aria-label="Toggle theme" className={`rounded-full border px-4 py-2 text-sm ${dark?'border-neutral-700':'border-neutral-300'}`}>{dark ? '☀' : '☾'}</button>
+      </header>
+      <div className="lg:ml-60">{content}</div>
+      {plusOpen && (
+        <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setPlusOpen(false)}>
+          <div className={`absolute inset-x-4 bottom-24 mx-auto max-w-md rounded-3xl border p-3 shadow-2xl ${cardCls}`} onClick={(e)=>e.stopPropagation()}>
+            {[['dashboard','🎬 Create Video','Turn an idea into a cinematic film'],['dashboard','🖼 Create Image','Start from a photo or reference'],['research','🔎 Research','Fast answers with sources'],['projects','📁 My Projects','Continue your saved work'],['pricing','⭐ Go Premium','Unlock long videos in 1080p']].map(([v,t,d]) => (
+              <button key={t} onClick={() => go(v as typeof view)} className={`block w-full rounded-2xl px-4 py-3 text-left transition ${dark?'hover:bg-neutral-800':'hover:bg-neutral-100'}`}>
+                <span className="block font-medium">{t}</span><span className={`block text-sm ${mutedCls}`}>{d}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <nav className={`fixed inset-x-0 bottom-0 z-30 border-t lg:hidden ${dark?'border-neutral-800 bg-neutral-950':'border-neutral-200 bg-white'}`}>
+        <div className="mx-auto flex max-w-md items-end justify-around px-2 pb-2 pt-1">
+          {[['home','⌂','Home'],['projects','▦','Projects']].map(([v,ic,l]) => (
+            <button key={v} onClick={() => go(v as typeof view)} className={`flex flex-col items-center px-3 py-1 text-xs ${view===v?'text-amber-500':mutedCls}`}><span className="text-xl leading-none">{ic}</span>{l}</button>
+          ))}
+          <button onClick={() => setPlusOpen(!plusOpen)} aria-label="Create" className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-amber-500 text-3xl font-light text-black shadow-lg transition active:scale-95">+</button>
+          {[['research','◎','Research'],['settings','⚙','Settings']].map(([v,ic,l]) => (
+            <button key={v} onClick={() => go(v as typeof view)} className={`flex flex-col items-center px-3 py-1 text-xs ${view===v?'text-amber-500':mutedCls}`}><span className="text-xl leading-none">{ic}</span>{l}</button>
+          ))}
+        </div>
+      </nav>
+      <div className="h-24 lg:hidden" />
+    </div>
+  );
+
+  if (view === 'home') return shell(
+    <main className="mx-auto max-w-5xl px-5 py-14 text-center">
+      <p className="text-sm font-semibold uppercase tracking-[0.25em] text-amber-500">KVS AI Geol</p>
+      <h1 className="mx-auto mt-4 max-w-3xl font-serif text-5xl font-bold leading-tight sm:text-6xl">Generate Epic Original Legends</h1>
+      <p className={`mx-auto mt-5 max-w-2xl text-lg ${mutedCls}`}>Turn one idea into a cinematic film — script, scenes, voice, music and final MP4, all in one place.</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <button onClick={() => go('dashboard')} className="rounded-full bg-amber-500 px-8 py-4 font-semibold text-black">Start creating free</button>
+        <button onClick={() => go('pricing')} className={`rounded-full border px-8 py-4 font-semibold ${dark?'border-neutral-700':'border-neutral-300'}`}>View pricing</button>
+      </div>
+      <div className="mt-16 grid gap-4 text-left sm:grid-cols-3">
+        {[['🎬 Cinematic films','Up to 10-minute films in 1080p with consistent characters.'],['🎙 Voice & lip sync','Hindi and English voices with emotion, music and sound effects.'],['🔎 Research to story','Research any topic with sources, then turn it into a video.']].map(([t,d]) => (
+          <div key={t} className={`rounded-3xl border p-6 ${cardCls}`}><h3 className="font-serif text-xl font-semibold">{t}</h3><p className={`mt-2 ${mutedCls}`}>{d}</p></div>
+        ))}
+      </div>
+      <h2 className="mt-20 font-serif text-4xl font-bold">How it works</h2>
+      <div className="mt-8 grid gap-4 text-left sm:grid-cols-3">
+        {[['1. Describe your idea','Write one line — a hero, a world, a legend.'],['2. AI builds the film','Script, scenes, clips, voice and music come together.'],['3. Download & publish','Export in 1080p or vertical Shorts format.']].map(([t,d]) => (
+          <div key={t} className={`rounded-3xl border p-6 ${cardCls}`}><h3 className="font-semibold">{t}</h3><p className={`mt-2 ${mutedCls}`}>{d}</p></div>
+        ))}
+      </div>
+      <h2 className="mt-20 font-serif text-4xl font-bold">Frequently asked questions</h2>
+      <div className="mx-auto mt-8 max-w-2xl space-y-3 text-left">
+        {[['Is there a free plan?','Yes — create one short 20-second video free, with a small watermark.'],['Which languages are supported?','Hindi and English voices, with subtitles in both.'],['How do I pay?','UPI, cards and netbanking via Razorpay. Plans are prepaid — no auto-renewal.']].map(([q,a]) => (
+          <div key={q} className={`rounded-3xl border p-5 ${cardCls}`}><p className="font-semibold">{q}</p><p className={`mt-1 ${mutedCls}`}>{a}</p></div>
+        ))}
+      </div>
+      <footer className={`mt-20 border-t pt-8 text-sm ${dark?'border-neutral-800':''} ${mutedCls}`}>© KVS AI Geol · Generate Epic Original Legends · Privacy · Terms · Refunds</footer>
+    </main>
+  );
+
+  if (view === 'pricing') return shell(
+    <main className="mx-auto max-w-5xl px-5 py-14">
+      <h1 className="text-center font-serif text-5xl font-bold">Simple, honest pricing</h1>
+      <p className={`mt-3 text-center ${mutedCls}`}>Prepaid plans. No auto-renewal. Pay with UPI, cards or netbanking.</p>
+      <div className="mt-10 grid gap-5 md:grid-cols-3">
+        {plans.map((p, i) => (
+          <div key={p.name} className={`relative rounded-3xl border p-7 ${cardCls} ${i===2?'ring-2 ring-amber-500':''}`}>
+            {p.save && <span className="absolute -top-3 left-6 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-black">{p.save}</span>}
+            <h3 className="font-serif text-2xl font-semibold">{p.name}</h3>
+            <p className="mt-4 text-5xl font-bold">{p.price}</p>
+            <p className={mutedCls}>{p.per} · {p.note}</p>
+            <ul className="mt-6 space-y-2 text-sm"><li>✓ Long videos up to 10 minutes</li><li>✓ 1080p, no watermark</li><li>✓ Research with sources</li><li>✓ Hindi & English voices</li></ul>
+            <button onClick={() => go('billing')} className={`mt-7 w-full rounded-full py-3 font-semibold ${i===2?'bg-amber-500 text-black':dark?'bg-neutral-800':'bg-neutral-100'}`}>Choose {p.name}</button>
+          </div>
+        ))}
+      </div>
+      <p className={`mt-8 text-center ${mutedCls}`}>Free trial: 1 short 20-second video with watermark — no card required.</p>
+    </main>
+  );
+
+  if (view !== 'dashboard') return shell(
+    <main className="mx-auto max-w-3xl px-5 py-12">
+      <h1 className="font-serif text-4xl font-bold capitalize">{view}</h1>
+      {view === 'projects' && <div className="mt-8 space-y-3">{projectList.length===0 ? <div className={`rounded-3xl border p-8 text-center ${cardCls}`}><p className="text-lg font-medium">No projects yet</p><p className={mutedCls}>Your saved films will appear here.</p><button onClick={()=>go('dashboard')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">Create your first film</button></div> : projectList.map(p => <div key={p.id} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{p.name}</span><span className={mutedCls}>{p.scene_count} scenes</span></div>)}</div>}
+      {view === 'research' && <div className={`mt-8 rounded-3xl border p-6 ${cardCls}`}><p className="font-medium">Ask anything. Get fast answers with sources.</p><p className={`mt-2 ${mutedCls}`}>Research launches in Step 5 — then one tap turns any answer into a video story.</p></div>}
+      {view === 'billing' && <div className={`mt-8 rounded-3xl border p-6 ${cardCls}`}><p className="font-medium">Current plan: Free</p><p className={`mt-2 ${mutedCls}`}>Payments, invoices and renewals arrive in Step 3 (Razorpay test mode).</p><button onClick={()=>go('pricing')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">View plans</button></div>}
+      {view === 'settings' && <div className="mt-8 space-y-3">{[['Appearance', dark?'Dark mode':'Light mode'],['Language','English'],['Default style','Cinematic dark fantasy'],['Notifications','Email when a video is ready']].map(([t,d]) => <div key={t} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{t}</span><span className={mutedCls}>{d}</span></div>)}<button onClick={toggleTheme} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Switch to {dark?'light':'dark'} mode</button></div>}
+    </main>
+  );
+
+  return shell(
     <main className="mx-auto min-h-screen max-w-4xl overflow-x-hidden px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-200 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent">
-        AI Video Studio
+        KVS AI Geol
       </h1>
       <p className="mt-1 text-neutral-400">Text ya image se cinematic film — script, scenes, voice, music, SFX aur final MP4.</p>
       <p className="mt-1 text-neutral-400">
