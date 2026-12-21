@@ -15,6 +15,7 @@ from app.api.routes.sfx import router as sfx_router
 from app.api.routes.billing import router as billing_router
 from app.api.routes.research import router as research_router
 from app.api.routes.privacy import router as privacy_router
+from app.api.routes.admin import router as admin_router
 from app.api.routes.voice import router as voice_router
 from fastapi.staticfiles import StaticFiles
 from app.services.storage import storage_dir
@@ -43,6 +44,7 @@ app.include_router(sfx_router)
 app.include_router(billing_router)
 app.include_router(research_router)
 app.include_router(privacy_router)
+app.include_router(admin_router)
 app.mount('/media', StaticFiles(directory=str(storage_dir())), name='media')
 
 

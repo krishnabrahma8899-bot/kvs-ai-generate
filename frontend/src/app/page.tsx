@@ -57,7 +57,7 @@ export default function Home() {
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
   const [projectStatus, setProjectStatus] = useState('');
   const [needsLogin, setNeedsLogin] = useState<boolean | null>(null);
-  const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'|'privacy'|'terms'|'refunds'>('dashboard');
+  const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'|'privacy'|'terms'|'refunds'|'admin'>('dashboard');
   const [theme, setTheme] = useState<'dark'|'light'>('dark');
   const [plusOpen, setPlusOpen] = useState(false);
   const [billing, setBilling] = useState<any>(null);
@@ -69,6 +69,15 @@ export default function Home() {
   const [saveHistory, setSaveHistory] = useState(true);
   const [profile, setProfile] = useState<any>(null);
   const [setMsg, setSetMsg] = useState('');
+  const [admin, setAdmin] = useState<any>(null);
+  useEffect(() => { if (view==='admin') fetch(`${API_URL}/api/admin/stats`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setAdmin).catch(()=>{}); }, [view]);
+  async function adminAction(userId: string, patch: any) {
+    await fetch(`${API_URL}/api/admin/user`, { method:'POST',
+      headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
+      body: JSON.stringify({ user_id: userId, ...patch }) });
+    const r = await fetch(`${API_URL}/api/admin/stats`, {headers:{Authorization:`Bearer ${getToken()}`}});
+    setAdmin(await r.json());
+  }
   useEffect(() => { if (view==='settings' && getToken()) fetch(`${API_URL}/api/auth/profile`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setProfile).catch(()=>{}); }, [view]);
   async function saveProfile(patch: any) {
     const body = { name: profile?.user?.name ?? '', photo: profile?.photo ?? '',
@@ -576,7 +585,7 @@ export default function Home() {
   const shellCls = dark ? 'bg-[#0b0b10] text-neutral-100' : 'bg-[#faf9f6] text-neutral-900';
   const cardCls = dark ? 'border-neutral-800 bg-neutral-900/70' : 'border-neutral-200 bg-white shadow-sm';
   const mutedCls = dark ? 'text-neutral-400' : 'text-neutral-500';
-  const navItems: [typeof view, string][] = [['home','Home'],['dashboard','Create'],['projects','Projects'],['research','Research'],['pricing','Pricing'],['billing','Billing'],['settings','Settings']];
+  const navItems: [typeof view, string][] = [['home','Home'],['dashboard','Create'],['projects','Projects'],['research','Research'],['pricing','Pricing'],['billing','Billing'],['settings','Settings'],['admin','Admin']];
   const plans = [
     { name: 'Monthly', price: '₹199', per: '1 month', note: 'Perfect to start', save: '' },
     { name: 'Half-Yearly', price: '₹599', per: '6 months', note: 'About ₹100/month', save: 'Save 50%' },
@@ -713,6 +722,39 @@ export default function Home() {
       <div className="mt-8 space-y-5 leading-relaxed">{paras.map((para, i) => <p key={i}>{para}</p>)}</div>
     </main>);
   }
+
+
+  if (view === 'admin') return shell(
+    <main className="mx-auto max-w-4xl px-5 py-12">
+      <h1 className="font-serif text-4xl font-bold">Admin Dashboard</h1>
+      {!admin || admin.detail ? <p className={`mt-6 ${mutedCls}`}>Admin access only. Sign in with the owner password to view this page.</p> : <>
+        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {[['Total users', admin.total_users],['Active subscriptions', admin.active_subscriptions],
+            ['Revenue', '₹' + admin.revenue_inr],['Payments', admin.payments],
+            ['Generation cost today', '$' + Number(admin.generation_cost_today_usd).toFixed(2)],
+            ['Daily cap', '$' + admin.daily_cap_usd],['Failed jobs', admin.failed_jobs]].map(([l,v]) => (
+            <div key={String(l)} className={`rounded-3xl border p-5 ${cardCls}`}>
+              <p className={`text-sm ${mutedCls}`}>{l}</p><p className="mt-1 text-3xl font-bold">{v}</p></div>
+          ))}
+        </div>
+        <h2 className="mt-10 font-serif text-2xl font-semibold">Users</h2>
+        <div className="mt-4 space-y-3">
+          {(admin.users ?? []).map((u:any) => (
+            <div key={u.id} className={`rounded-3xl border p-5 ${cardCls}`}>
+              <p className="font-semibold">{u.name} <span className={`font-normal ${mutedCls}`}>{u.email}</span></p>
+              <p className={`text-sm capitalize ${mutedCls}`}>Plan: {u.plan} · Credits: {u.credits}{u.plan_expires ? ` · Expires ${new Date(u.plan_expires).toLocaleDateString()}` : ''}</p>
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <button onClick={()=>adminAction(u.id,{credits:100})} className="rounded-full bg-amber-500 px-4 py-2 font-semibold text-black">+100 credits</button>
+                <button onClick={()=>adminAction(u.id,{extend_days:30})} className={`rounded-full border px-4 py-2 ${dark?'border-neutral-700':'border-neutral-300'}`}>Extend 30 days</button>
+                <button onClick={()=>adminAction(u.id,{banned:true})} className="rounded-full border border-red-500 px-4 py-2 text-red-400">Ban</button>
+                <button onClick={()=>adminAction(u.id,{banned:false})} className={`rounded-full border px-4 py-2 ${dark?'border-neutral-700':'border-neutral-300'}`}>Unban</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </>}
+    </main>
+  );
 
   if (view !== 'dashboard') return shell(
     <main className="mx-auto max-w-3xl px-5 py-12">
