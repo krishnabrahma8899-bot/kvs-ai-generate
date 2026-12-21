@@ -56,7 +56,7 @@ export default function Home() {
   const [projectId, setProjectId] = useState('');
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
   const [projectStatus, setProjectStatus] = useState('');
-  const [needsLogin, setNeedsLogin] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState<boolean | null>(null);
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [spend, setSpend] = useState<{ today_usd: number; cap_usd: number } | null>(null);
@@ -398,7 +398,7 @@ export default function Home() {
   async function refreshLibrary() {
     try { setLibrary(await listCharacterLibrary()); } catch { /* chup */ }
   }
-  useEffect(() => { if (!needsLogin) refreshLibrary(); }, [needsLogin]);
+  useEffect(() => { if (needsLogin === false) refreshLibrary(); }, [needsLogin]);
 
   async function onSaveToLibrary(c: Character) {
     try {
@@ -436,6 +436,17 @@ export default function Home() {
       setClips({ ...clips, [i]: r });
     } catch (e) { setClipError(String(e)); }
     setClipBusy(null);
+  }
+
+  if (needsLogin === null) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
+        <h1 className="bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-200 bg-clip-text text-4xl font-extrabold text-transparent">
+          AI Video Studio
+        </h1>
+        <p className="mt-3 text-neutral-400">App khul rahi hai, ek minute ruko...</p>
+      </main>
+    );
   }
 
   if (needsLogin) {
