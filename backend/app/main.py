@@ -5,6 +5,7 @@ from app.api.routes.health import router as health_router
 from app.api.routes.scripts import router as scripts_router
 from app.api.routes.video import router as video_router
 from app.api.routes.auth import router as auth_router, valid_token
+from app.services import users as _users
 from app.api.routes.characters import router as characters_router
 from app.api.routes.lipsync import router as lipsync_router
 from app.api.routes.projects import router as projects_router
@@ -44,7 +45,7 @@ async def require_login(request, call_next):
     # Login aur health khule hain; baaki API ke liye token chahiye
     if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/auth/"):
         token = request.headers.get("authorization", "").removeprefix("Bearer ").strip() or request.query_params.get("token", "")
-        if not valid_token(token):
+        if not valid_token(token) and not _users.user_for_token(token):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=401,
                                 content={"detail": "Login chahiye. Pehle password se login karo."})

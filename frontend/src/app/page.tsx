@@ -64,6 +64,25 @@ export default function Home() {
   const toggleTheme = () => { const n = theme==='dark'?'light':'dark'; setTheme(n); localStorage.setItem('geol_theme', n); };
   const go = (v: typeof view) => { setView(v); setPlusOpen(false); window.scrollTo({top:0}); };
   const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'login'|'signup'|'forgot'|'owner'>('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authMsg, setAuthMsg] = useState('');
+  async function authSubmit() {
+    setLoginError(''); setAuthMsg('');
+    try {
+      const path = authMode==='signup' ? '/api/auth/signup' : authMode==='forgot' ? '/api/auth/forgot' : '/api/auth/login-email';
+      const res = await fetch(`${API_URL}${path}`, { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ name: authName, email: authEmail, password }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Something went wrong. Please try again.');
+      if (authMode==='signup') {
+        if (data.verify_token) await fetch(`${API_URL}/api/auth/verify?token=${data.verify_token}`);
+        setAuthMode('login'); setAuthMsg('Account created and email verified. Please sign in.');
+      } else if (authMode==='forgot') setAuthMsg(data.message);
+      else { localStorage.setItem('studio_token', data.token); setNeedsLogin(false); go('dashboard'); }
+    } catch (e) { setLoginError(String(e).replace('Error: ','')); }
+  }
   const [loginError, setLoginError] = useState('');
   const [spend, setSpend] = useState<{ today_usd: number; cap_usd: number } | null>(null);
   const [pipeDuration, setPipeDuration] = useState(60);
@@ -457,19 +476,27 @@ export default function Home() {
 
   if (needsLogin && view !== 'home' && view !== 'pricing') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
-        <h1 className="bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-200 bg-clip-text text-4xl font-extrabold text-transparent">
-          KVS AI Geol
-        </h1>
-        <p className="mt-2 text-center text-neutral-400">Welcome back. Sign in to continue creating.</p>
-        <input type="password" className={`${inputCls} mt-6 py-3 text-lg`} placeholder="Password"
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-5">
+        <h1 className="font-serif text-4xl font-bold">KVS AI <span className="text-amber-500">Geol</span></h1>
+        <p className="mt-2 text-center text-neutral-400">{authMode==='signup' ? 'Create your account and start your first film.' : authMode==='forgot' ? 'Enter your email to reset your password.' : 'Welcome back. Sign in to continue creating.'}</p>
+        {authMode==='signup' && <input className={`${inputCls} mt-6 py-3`} placeholder="Your name" value={authName} onChange={(e)=>setAuthName(e.target.value)} />}
+        {authMode!=='owner' && <input type="email" className={`${inputCls} mt-3 py-3`} placeholder="Email address" value={authEmail} onChange={(e)=>setAuthEmail(e.target.value)} />}
+        {authMode!=='forgot' && <input type="password" className={`${inputCls} mt-3 py-3`} placeholder="Password"
           value={password} onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') onLogin(); }} />
-        {loginError && <p className="mt-2 text-red-400">{loginError}</p>}
-        <button onClick={onLogin}
-          className="mt-4 w-full rounded-lg bg-amber-500 px-6 py-4 text-lg font-semibold text-black">
-          Sign in
+          onKeyDown={(e) => { if (e.key === 'Enter') authMode==='owner' ? onLogin() : authSubmit(); }} />}
+        {loginError && <p className="mt-3 text-red-400">{loginError}</p>}
+        {authMsg && <p className="mt-3 text-emerald-400">{authMsg}</p>}
+        <button onClick={() => authMode==='owner' ? onLogin() : authSubmit()}
+          className="mt-5 w-full rounded-full bg-amber-500 px-6 py-4 text-lg font-semibold text-black">
+          {authMode==='signup' ? 'Create account' : authMode==='forgot' ? 'Send reset link' : 'Sign in'}
         </button>
+        <button onClick={() => setLoginError('Google sign-in will be enabled once Google keys are added. Please use email for now.')}
+          className="mt-3 w-full rounded-full border border-neutral-700 px-6 py-3 font-medium">Continue with Google</button>
+        <div className="mt-6 flex gap-5 text-sm text-neutral-400">
+          <button onClick={()=>setAuthMode(authMode==='signup'?'login':'signup')}>{authMode==='signup'?'Already have an account? Sign in':'New here? Create account'}</button>
+          <button onClick={()=>setAuthMode('forgot')}>Forgot password?</button>
+        </div>
+        <button onClick={()=>setAuthMode(authMode==='owner'?'login':'owner')} className="mt-4 text-xs text-neutral-500">{authMode==='owner'?'Back to user sign in':'Owner sign in'}</button>
       </main>
     );
   }

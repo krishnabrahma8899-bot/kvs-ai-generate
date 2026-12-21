@@ -30,18 +30,18 @@ def _save_all(projects: dict) -> None:
     _file().write_text(json.dumps(projects, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def list_projects() -> list[dict]:
+def list_projects(owner: str = 'admin') -> list[dict]:
     with _lock:
         projects = _load()
     return sorted(
         ({"id": p["id"], "name": p["name"], "updated_at": p["updated_at"],
           "scene_count": len(p.get("data", {}).get("scenes", []))}
-         for p in projects.values()),
+         for p in projects.values() if p.get('owner','admin') == owner),
         key=lambda p: p["updated_at"], reverse=True)
 
 
-def create_project(name: str, data: dict) -> dict:
-    project = {"id": uuid.uuid4().hex[:12], "name": name, "data": data,
+def create_project(name: str, data: dict, owner: str = 'admin') -> dict:
+    project = {"id": uuid.uuid4().hex[:12], "name": name, "data": data, "owner": owner,
                "updated_at": datetime.now(timezone.utc).isoformat()}
     with _lock:
         projects = _load()

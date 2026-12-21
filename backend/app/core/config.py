@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     lipsync_api_key: str = ""
     lipsync_public_base_url: str = ""
     app_password: str = ""
+    google_client_id: str = ""
+    smtp_host: str = ""
+    smtp_user: str = ""
+    smtp_password: str = ""
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
     daily_spend_cap_usd: float = 5.0
 
 

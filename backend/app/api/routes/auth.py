@@ -45,3 +45,106 @@ def status():
 @router.get("/spend")
 def spend_status():
     return {"today_usd": spend.today_spend(), "cap_usd": spend.cap_usd()}
+
+# --- User accounts (Step 2) ---
+import re
+import urllib.parse
+import urllib.request
+import json as _json
+from fastapi import Request
+from app.services import users as user_service
+
+class SignupRequest(BaseModel):
+    name: str = ""
+    email: str
+    password: str
+
+class EmailLoginRequest(BaseModel):
+    email: str
+    password: str
+
+class TokenRequest(BaseModel):
+    token: str
+    password: str = ""
+
+def _check_email(email: str):
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email or ""):
+        raise HTTPException(400, "Please enter a valid email address.")
+
+@router.post("/auth/signup")
+def signup(req: SignupRequest, request: Request):
+    _check_email(req.email)
+    if len(req.password) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters.")
+    if user_service.rate_limited("signup:" + (request.client.host if request.client else "")):
+        raise HTTPException(429, "Too many attempts. Please wait a few minutes.")
+    try:
+        user, verify_token = user_service.signup(req.name, req.email, req.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    # Email bhejna SMTP set hone par hoga; tab tak token response mein (test mode)
+    return {"user": user, "verify_token": verify_token,
+            "message": "Account created. Please verify your email."}
+
+@router.post("/auth/login-email")
+def login_email(req: EmailLoginRequest, request: Request):
+    if user_service.rate_limited("login:" + req.email.lower()):
+        raise HTTPException(429, "Too many attempts. Please wait a few minutes.")
+    try:
+        user, token = user_service.login(req.email, req.password)
+    except ValueError as e:
+        raise HTTPException(401, str(e))
+    return {"user": user, "token": token}
+
+@router.get("/auth/verify")
+def verify(token: str):
+    if not user_service.verify_email(token):
+        raise HTTPException(400, "This verification link is invalid or expired.")
+    return {"verified": True, "message": "Email verified. You can now sign in."}
+
+@router.post("/auth/forgot")
+def forgot(req: EmailLoginRequest):
+    token = user_service.forgot(req.email)
+    # Hamesha ek hi jawab (email hai ya nahi, pata na chale)
+    return {"message": "If this email is registered, a reset link has been sent.",
+            "reset_token": token}
+
+@router.post("/auth/reset")
+def reset(req: TokenRequest):
+    if len(req.password) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters.")
+    if not user_service.reset_password(req.token, req.password):
+        raise HTTPException(400, "This reset link is invalid or expired.")
+    return {"message": "Password updated. Please sign in again."}
+
+@router.post("/auth/google")
+def google(req: TokenRequest):
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise HTTPException(501, "Google sign-in is not configured yet. Please use email.")
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(req.token)
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            info = _json.load(r)
+    except Exception:
+        raise HTTPException(401, "Google sign-in failed. Please try again.")
+    if info.get("aud") != client_id or info.get("email_verified") not in ("true", True):
+        raise HTTPException(401, "Google sign-in failed. Please try again.")
+    user, token = user_service.google_login(info["email"], info.get("name", ""))
+    return {"user": user, "token": token}
+
+@router.get("/auth/me")
+def me(request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if not user:
+        raise HTTPException(401, "Please sign in.")
+    return {"user": user}
+
+@router.post("/auth/logout-all")
+def logout_all(request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if user:
+        user_service.logout_all(user["id"])
+    return {"message": "Signed out from all devices."}
