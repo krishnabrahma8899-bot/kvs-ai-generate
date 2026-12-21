@@ -148,3 +148,58 @@ def logout_all(request: Request):
     if user:
         user_service.logout_all(user["id"])
     return {"message": "Signed out from all devices."}
+
+# --- Settings (Step 7) ---
+class ProfileRequest(BaseModel):
+    name: str = ""
+    photo: str = ""
+    language: str = "en"
+    default_style: str = "cinematic dark fantasy"
+    default_duration: int = 60
+    notify_email: bool = True
+
+@router.get("/auth/profile")
+def get_profile(request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if not user:
+        raise HTTPException(401, "Please sign in.")
+    full = next((u for u in user_service._load().values() if u["id"] == user["id"]), {})
+    return {"user": user, "photo": full.get("photo", ""),
+            "language": full.get("language", "en"),
+            "default_style": full.get("default_style", "cinematic dark fantasy"),
+            "default_duration": full.get("default_duration", 60),
+            "notify_email": full.get("notify_email", True)}
+
+@router.put("/auth/profile")
+def update_profile(req: ProfileRequest, request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if not user:
+        raise HTTPException(401, "Please sign in.")
+    updated = user_service.update_user(user["id"], name=req.name or user["name"],
+        photo=req.photo, language=req.language, default_style=req.default_style,
+        default_duration=req.default_duration, notify_email=req.notify_email)
+    return {"user": updated, "message": "Settings saved."}
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+@router.post("/auth/change-password")
+def change_password(req: ChangePasswordRequest, request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if not user:
+        raise HTTPException(401, "Please sign in.")
+    if len(req.new_password) < 8:
+        raise HTTPException(400, "New password must be at least 8 characters.")
+    try:
+        user_service.login(user["email"], req.current_password)
+    except ValueError:
+        raise HTTPException(401, "Current password is incorrect.")
+    import secrets as _secrets
+    salt = _secrets.token_hex(16)
+    user_service.update_user(user["id"], salt=salt,
+        password_hash=user_service._hash(req.new_password, salt))
+    return {"message": "Password changed successfully."}

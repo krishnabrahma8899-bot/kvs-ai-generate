@@ -67,6 +67,17 @@ export default function Home() {
   const [rBusy, setRBusy] = useState(false);
   const [cookieOk, setCookieOk] = useState(true);
   const [saveHistory, setSaveHistory] = useState(true);
+  const [profile, setProfile] = useState<any>(null);
+  const [setMsg, setSetMsg] = useState('');
+  useEffect(() => { if (view==='settings' && getToken()) fetch(`${API_URL}/api/auth/profile`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setProfile).catch(()=>{}); }, [view]);
+  async function saveProfile(patch: any) {
+    const body = { name: profile?.user?.name ?? '', photo: profile?.photo ?? '',
+      language: profile?.language ?? 'en', default_style: profile?.default_style ?? 'cinematic dark fantasy',
+      default_duration: profile?.default_duration ?? 60, notify_email: profile?.notify_email ?? true, ...patch };
+    const r = await fetch(`${API_URL}/api/auth/profile`, { method:'PUT',
+      headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`}, body: JSON.stringify(body) });
+    if (r.ok) { setSetMsg('Settings saved.'); setProfile({ ...profile, ...patch, user: { ...profile?.user, name: body.name } }); }
+  }
   useEffect(() => { setCookieOk(localStorage.getItem('geol_cookie')==='1');
     setSaveHistory(localStorage.getItem('geol_save_history')!=='0'); }, []); const [rHistory, setRHistory] = useState<any[]>([]);
   useEffect(() => { if (view==='research') fetch(`${API_URL}/api/research/history`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(d=>setRHistory(d.history??[])).catch(()=>{}); }, [view]);
@@ -751,7 +762,43 @@ export default function Home() {
             <span className={o.status==='paid'?'text-emerald-400':mutedCls}>{o.status}</span>
           </div>))}
       </div>}
-      {view === 'settings' && <div className="mt-8 space-y-3">{[['Appearance', dark?'Dark mode':'Light mode'],['Language','English'],['Default style','Cinematic dark fantasy'],['Notifications','Email when a video is ready']].map(([t,d]) => <div key={t} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{t}</span><span className={mutedCls}>{d}</span></div>)}<button onClick={toggleTheme} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Switch to {dark?'light':'dark'} mode</button>
+      {view === 'settings' && <div className="mt-8 space-y-3">
+        <h2 className="font-serif text-2xl font-semibold">Profile</h2>
+        <div className={`rounded-3xl border p-5 ${cardCls}`}>
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-500 font-serif text-2xl font-bold text-black">{(profile?.user?.name ?? 'K').slice(0,1).toUpperCase()}</div>
+            <div><p className="font-semibold">{profile?.user?.name ?? 'Your account'}</p>
+            <p className={mutedCls}>{profile?.user?.email ?? ''}</p>
+            <p className={`text-sm capitalize ${mutedCls}`}>Plan: {billing?.plan ?? 'free'}{billing?.active ? ` · ${billing.days_left} days left` : ''} · Credits: {billing?.credits ?? 0}</p></div>
+          </div>
+          <input className={`${inputCls} mt-4`} placeholder="Your name" defaultValue={profile?.user?.name ?? ''}
+            onBlur={(e)=>saveProfile({ name: e.target.value })} />
+          {setMsg && <p className="mt-2 text-emerald-400">{setMsg}</p>}
+        </div>
+        <h2 className="pt-4 font-serif text-2xl font-semibold">Preferences</h2>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Appearance</span>
+          <button onClick={toggleTheme} className="text-amber-500">{dark ? 'Dark' : 'Light'} — tap to switch</button></label>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Default language</span>
+          <select className="rounded-lg bg-transparent" value={profile?.language ?? 'en'} onChange={(e)=>saveProfile({ language: e.target.value })}>
+            <option value="en">English</option><option value="hi">Hindi</option></select></label>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Default video style</span>
+          <select className="rounded-lg bg-transparent" value={profile?.default_style ?? 'cinematic dark fantasy'} onChange={(e)=>saveProfile({ default_style: e.target.value })}>
+            <option value="cinematic dark fantasy">Dark Fantasy</option><option value="cinematic">Cinematic</option>
+            <option value="anime">Anime</option><option value="realistic">Realistic</option><option value="epic fantasy">Epic Fantasy</option></select></label>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Default duration</span>
+          <select className="rounded-lg bg-transparent" value={profile?.default_duration ?? 60} onChange={(e)=>saveProfile({ default_duration: Number(e.target.value) })}>
+            <option value={30}>30 seconds</option><option value={60}>1 minute</option>
+            <option value={300}>5 minutes</option><option value={600}>10 minutes</option></select></label>
+        <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Email me when a video is ready</span>
+          <input type="checkbox" checked={profile?.notify_email ?? true} onChange={(e)=>saveProfile({ notify_email: e.target.checked })} /></label>
+        <h2 className="pt-4 font-serif text-2xl font-semibold">Account</h2>
+        <button onClick={async()=>{ const cur=prompt('Current password'); if(!cur) return; const nw=prompt('New password (8+ characters)'); if(!nw) return;
+            const r=await fetch(`${API_URL}/api/auth/change-password`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${getToken()}`},body:JSON.stringify({current_password:cur,new_password:nw})});
+            const d=await r.json(); alert(d.message || d.detail || 'Done'); }}
+          className={`w-full rounded-full border py-3 font-medium ${dark?'border-neutral-700':'border-neutral-300'}`}>Change password</button>
+        <button onClick={async()=>{ await fetch(`${API_URL}/api/auth/logout-all`,{method:'POST',headers:{Authorization:`Bearer ${getToken()}`}}); localStorage.removeItem('studio_token'); location.reload(); }}
+          className={`w-full rounded-full border py-3 font-medium ${dark?'border-neutral-700':'border-neutral-300'}`}>Sign out from all devices</button>
+        <button onClick={()=>go('billing')} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Billing & usage</button>
         <h2 className="pt-4 font-serif text-2xl font-semibold">Privacy</h2>
         <label className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">Save research history</span>
           <input type="checkbox" checked={saveHistory} onChange={(e)=>{ setSaveHistory(e.target.checked); localStorage.setItem('geol_save_history', e.target.checked?'1':'0'); }} /></label>
