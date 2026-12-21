@@ -60,6 +60,39 @@ export default function Home() {
   const [view, setView] = useState<'home'|'dashboard'|'projects'|'research'|'pricing'|'billing'|'settings'>('dashboard');
   const [theme, setTheme] = useState<'dark'|'light'>('dark');
   const [plusOpen, setPlusOpen] = useState(false);
+  const [billing, setBilling] = useState<any>(null);
+  const [payMsg, setPayMsg] = useState('');
+  useEffect(() => { if (view==='billing') fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setBilling).catch(()=>{}); }, [view]);
+  async function buyPlan(planKey: string) {
+    setPayMsg('');
+    try {
+      const res = await fetch(`${API_URL}/api/billing/order`, { method:'POST',
+        headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
+        body: JSON.stringify({ plan: planKey }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Please sign in to buy a plan.');
+      if (data.key_id && data.order.razorpay_order_id) {
+        const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = () => { const rzp = new (window as any).Razorpay({
+          key: data.key_id, amount: data.order.amount_paise, currency: 'INR',
+          name: 'KVS AI Geol', order_id: data.order.razorpay_order_id,
+          handler: async (resp: any) => {
+            await fetch(`${API_URL}/api/billing/verify`, { method:'POST',
+              headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
+              body: JSON.stringify({ order_id: data.order.id, payment_id: resp.razorpay_payment_id, signature: resp.razorpay_signature }) });
+            go('billing');
+          } }); rzp.open(); };
+        document.body.appendChild(s);
+      } else {
+        // TEST mode mock payment - no real money
+        const v = await fetch(`${API_URL}/api/billing/verify`, { method:'POST',
+          headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
+          body: JSON.stringify({ order_id: data.order.id }) });
+        if (!v.ok) throw new Error('Test payment failed.');
+        setPayMsg('Test payment successful. Your plan is active.'); go('billing');
+      }
+    } catch (e) { setPayMsg(String(e).replace('Error: ','')); }
+  }
   useEffect(() => { const s = localStorage.getItem('geol_theme'); if (s==='light'||s==='dark') setTheme(s); }, []);
   const toggleTheme = () => { const n = theme==='dark'?'light':'dark'; setTheme(n); localStorage.setItem('geol_theme', n); };
   const go = (v: typeof view) => { setView(v); setPlusOpen(false); window.scrollTo({top:0}); };
@@ -597,7 +630,7 @@ export default function Home() {
             <p className="mt-4 text-5xl font-bold">{p.price}</p>
             <p className={mutedCls}>{p.per} · {p.note}</p>
             <ul className="mt-6 space-y-2 text-sm"><li>✓ Long videos up to 10 minutes</li><li>✓ 1080p, no watermark</li><li>✓ Research with sources</li><li>✓ Hindi & English voices</li></ul>
-            <button onClick={() => go('billing')} className={`mt-7 w-full rounded-full py-3 font-semibold ${i===2?'bg-amber-500 text-black':dark?'bg-neutral-800':'bg-neutral-100'}`}>Choose {p.name}</button>
+            <button onClick={() => buyPlan(['monthly','halfyearly','yearly'][i])} className={`mt-7 w-full rounded-full py-3 font-semibold ${i===2?'bg-amber-500 text-black':dark?'bg-neutral-800':'bg-neutral-100'}`}>Choose {p.name}</button>
           </div>
         ))}
       </div>
@@ -610,7 +643,21 @@ export default function Home() {
       <h1 className="font-serif text-4xl font-bold capitalize">{view}</h1>
       {view === 'projects' && <div className="mt-8 space-y-3">{projectList.length===0 ? <div className={`rounded-3xl border p-8 text-center ${cardCls}`}><p className="text-lg font-medium">No projects yet</p><p className={mutedCls}>Your saved films will appear here.</p><button onClick={()=>go('dashboard')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">Create your first film</button></div> : projectList.map(p => <div key={p.id} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{p.name}</span><span className={mutedCls}>{p.scene_count} scenes</span></div>)}</div>}
       {view === 'research' && <div className={`mt-8 rounded-3xl border p-6 ${cardCls}`}><p className="font-medium">Ask anything. Get fast answers with sources.</p><p className={`mt-2 ${mutedCls}`}>Research launches in Step 5 — then one tap turns any answer into a video story.</p></div>}
-      {view === 'billing' && <div className={`mt-8 rounded-3xl border p-6 ${cardCls}`}><p className="font-medium">Current plan: Free</p><p className={`mt-2 ${mutedCls}`}>Payments, invoices and renewals arrive in Step 3 (Razorpay test mode).</p><button onClick={()=>go('pricing')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">View plans</button></div>}
+      {view === 'billing' && <div className="mt-8 space-y-4">
+        <div className={`rounded-3xl border p-6 ${cardCls}`}>
+          <p className="font-medium">Current plan: <span className="capitalize">{billing?.plan ?? 'Free'}</span>{billing?.active ? ` · ${billing.days_left} days left` : ''}</p>
+          <p className={`mt-2 ${mutedCls}`}>{billing?.expires ? `Expires ${new Date(billing.expires).toLocaleDateString()}` : 'Upgrade to unlock long videos, 1080p and Research.'} · Credits: {billing?.credits ?? 0}</p>
+          {payMsg && <p className="mt-2 text-emerald-400">{payMsg}</p>}
+          <button onClick={()=>go('pricing')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">{billing?.active ? 'Renew / Upgrade' : 'View plans'}</button>
+        </div>
+        <h2 className="font-serif text-2xl font-semibold">Payment history</h2>
+        {(billing?.history ?? []).length===0 ? <p className={mutedCls}>No payments yet.</p> : billing.history.map((o:any) => (
+          <div key={o.id} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}>
+            <span><span className="block font-medium capitalize">{o.plan} · ₹{o.amount_inr}</span>
+            <span className={`block text-sm ${mutedCls}`}>{o.invoice_no ?? 'Pending'} · {new Date(o.created_at).toLocaleDateString()}</span></span>
+            <span className={o.status==='paid'?'text-emerald-400':mutedCls}>{o.status}</span>
+          </div>))}
+      </div>}
       {view === 'settings' && <div className="mt-8 space-y-3">{[['Appearance', dark?'Dark mode':'Light mode'],['Language','English'],['Default style','Cinematic dark fantasy'],['Notifications','Email when a video is ready']].map(([t,d]) => <div key={t} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{t}</span><span className={mutedCls}>{d}</span></div>)}<button onClick={toggleTheme} className="w-full rounded-full bg-amber-500 py-3 font-semibold text-black">Switch to {dark?'light':'dark'} mode</button></div>}
     </main>
   );

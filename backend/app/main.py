@@ -12,6 +12,7 @@ from app.api.routes.projects import router as projects_router
 from app.api.routes.music import router as music_router
 from app.api.routes.pipeline import router as pipeline_router
 from app.api.routes.sfx import router as sfx_router
+from app.api.routes.billing import router as billing_router
 from app.api.routes.voice import router as voice_router
 from fastapi.staticfiles import StaticFiles
 from app.services.storage import storage_dir
@@ -37,13 +38,14 @@ app.include_router(auth_router)
 app.include_router(lipsync_router)
 app.include_router(projects_router)
 app.include_router(sfx_router)
+app.include_router(billing_router)
 app.mount('/media', StaticFiles(directory=str(storage_dir())), name='media')
 
 
 @app.middleware("http")
 async def require_login(request, call_next):
     # Login aur health khule hain; baaki API ke liye token chahiye
-    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/auth/"):
+    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/auth/") and request.url.path not in ("/api/billing/webhook", "/api/billing/plans"):
         token = request.headers.get("authorization", "").removeprefix("Bearer ").strip() or request.query_params.get("token", "")
         if not valid_token(token) and not _users.user_for_token(token):
             from fastapi.responses import JSONResponse

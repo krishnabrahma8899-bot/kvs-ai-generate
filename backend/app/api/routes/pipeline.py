@@ -1,14 +1,18 @@
 """One-click full video API."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from app.providers.video import get_video_provider
 from app.schemas.pipeline import PipelineRequest
-from app.services import pipeline, spend
+from app.services import pipeline, spend, payments, users as user_service
 
 router = APIRouter(prefix="/api/pipeline", tags=["pipeline"])
 
 
 @router.post("/start")
-def start(req: PipelineRequest):
+def start(req: PipelineRequest, request: Request):
+    token = request.headers.get("authorization", "").replace("Bearer ", "")
+    user = user_service.user_for_token(token)
+    if user and req.duration_seconds > 20 and not payments.plan_active(user):
+        raise HTTPException(402, "Long videos are a Premium feature. Please upgrade your plan.")
     scene_count = max(1, round(req.duration_seconds / req.scene_duration_seconds))
     provider, _ = get_video_provider(req.provider)
     projected = provider.estimate_usd(req.scene_duration_seconds, scene_count)
