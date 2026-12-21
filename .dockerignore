@@ -1,0 +1,8 @@
+frontend/node_modules
+frontend/.next
+backend/.venv
+storage
+logs
+android-app/build
+.env
+*.apk

@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 90% 110%, rgba(29, 58, 95, 0.35), transparent 60%),
+    #0a0a0f;
+  color: #f5f0e6;
+  min-height: 100vh;
+}
+
+::selection { background: rgba(245, 158, 11, 0.4); }
+
+html, body { overflow-x: hidden; }
+button { min-height: 44px; }
+input, select, textarea { font-size: 16px; }
