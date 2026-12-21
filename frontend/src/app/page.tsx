@@ -62,6 +62,28 @@ export default function Home() {
   const [plusOpen, setPlusOpen] = useState(false);
   const [billing, setBilling] = useState<any>(null);
   const [payMsg, setPayMsg] = useState('');
+  const [rq, setRq] = useState(''); const [rDeep, setRDeep] = useState(false);
+  const [rAnswer, setRAnswer] = useState(''); const [rSources, setRSources] = useState<any[]>([]);
+  const [rBusy, setRBusy] = useState(false); const [rHistory, setRHistory] = useState<any[]>([]);
+  useEffect(() => { if (view==='research') fetch(`${API_URL}/api/research/history`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(d=>setRHistory(d.history??[])).catch(()=>{}); }, [view]);
+  async function runResearch() {
+    if (!rq.trim()) return;
+    setRBusy(true); setRAnswer(''); setRSources([]);
+    try {
+      const res = await fetch(`${API_URL}/api/research/stream`, { method:'POST',
+        headers:{'Content-Type':'application/json', Authorization:`Bearer ${getToken()}`},
+        body: JSON.stringify({ query: rq, deep: rDeep }) });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.detail || 'Research failed.'); }
+      const reader = res.body!.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) { const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value); const parts = buf.split('\n\n'); buf = parts.pop() ?? '';
+        for (const part of parts) { if (!part.startsWith('data: ')) continue;
+          const d = JSON.parse(part.slice(6));
+          if (d.text) setRAnswer(a => a + d.text);
+          if (d.sources) setRSources(d.sources); } }
+    } catch (e) { setRAnswer(String(e).replace('Error: ','')); }
+    setRBusy(false);
+  }
   useEffect(() => { if (getToken()) fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setBilling).catch(()=>{}); }, [view]);
   useEffect(() => { if (view==='billing') fetch(`${API_URL}/api/billing/me`, {headers:{Authorization:`Bearer ${getToken()}`}}).then(r=>r.json()).then(setBilling).catch(()=>{}); }, [view]);
   async function buyPlan(planKey: string) {
@@ -644,7 +666,25 @@ export default function Home() {
     <main className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="font-serif text-4xl font-bold capitalize">{view}</h1>
       {view === 'projects' && <div className="mt-8 space-y-3">{projectList.length===0 ? <div className={`rounded-3xl border p-8 text-center ${cardCls}`}><p className="text-lg font-medium">No projects yet</p><p className={mutedCls}>Your saved films will appear here.</p><button onClick={()=>go('dashboard')} className="mt-5 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">Create your first film</button></div> : projectList.map(p => <div key={p.id} className={`flex items-center justify-between rounded-3xl border p-5 ${cardCls}`}><span className="font-medium">{p.name}</span><span className={mutedCls}>{p.scene_count} scenes</span></div>)}</div>}
-      {view === 'research' && <div className={`mt-8 rounded-3xl border p-6 ${cardCls}`}><p className="font-medium">Ask anything. Get fast answers with sources.</p><p className={`mt-2 ${mutedCls}`}>Research launches in Step 5 — then one tap turns any answer into a video story.</p></div>}
+      {view === 'research' && <div className="mt-8 space-y-4">
+        <div className={`rounded-3xl border p-5 ${cardCls}`}>
+          <input className={inputCls} placeholder="Ask anything..." value={rq} onChange={(e)=>setRq(e.target.value)}
+            onKeyDown={(e)=>{ if(e.key==='Enter') runResearch(); }} />
+          <div className="mt-3 flex items-center justify-between">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rDeep} onChange={(e)=>setRDeep(e.target.checked)} /> Deep research</label>
+            <button onClick={runResearch} disabled={rBusy} className="rounded-full bg-amber-500 px-6 py-3 font-semibold text-black disabled:opacity-50">{rBusy ? 'Searching...' : 'Research'}</button>
+          </div>
+          <p className={`mt-2 text-sm ${mutedCls}`}>Free plan: 3 searches per day. Premium: unlimited.</p>
+        </div>
+        {rAnswer && <div className={`whitespace-pre-wrap rounded-3xl border p-6 leading-relaxed ${cardCls}`}>{rAnswer}
+          {rSources.length>0 && <div className="mt-5 space-y-2"><p className="font-semibold">Sources</p>
+            {rSources.map((s:any,i:number)=><a key={i} href={s.url} target="_blank" rel="noreferrer" className="block text-amber-500 underline">[{i+1}] {s.title}</a>)}</div>}
+          <button onClick={()=>{ setIdea(rq + ' — ' + rAnswer.slice(0,400)); go('dashboard'); }} className="mt-6 rounded-full bg-amber-500 px-6 py-3 font-semibold text-black">Turn this research into a video story</button>
+        </div>}
+        {rHistory.length>0 && <div><div className="flex items-center justify-between"><h2 className="font-serif text-2xl font-semibold">History</h2>
+          <button onClick={async()=>{ await fetch(`${API_URL}/api/research/history`,{method:'DELETE',headers:{Authorization:`Bearer ${getToken()}`}}); setRHistory([]); }} className="text-sm text-red-400">Delete history</button></div>
+          <div className="mt-3 space-y-2">{rHistory.map((h:any,i:number)=><button key={i} onClick={()=>setRq(h.query)} className={`block w-full rounded-2xl border p-4 text-left ${cardCls}`}>{h.query}</button>)}</div></div>}
+      </div>}
       {view === 'billing' && <div className="mt-8 space-y-4">
         <div className={`rounded-3xl border p-6 ${cardCls}`}>
           <p className="font-medium">Current plan: <span className="capitalize">{billing?.plan ?? 'Free'}</span>{billing?.active ? ` · ${billing.days_left} days left` : ''}</p>
